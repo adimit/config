@@ -899,16 +899,17 @@ Capture templates:
              "- [ ] Clean backpack"
              "- [ ] Check calendar"
              "- [ ] Paper? Letters?"
-             "- [ ] 3 Minutes: collect thoughts on paper"
+             "- [ ] Check phone reminders"
              "- [ ] Check emails"
              "- [ ] Check Signal"
-             "- [ ] Re-schedule agenda"
              "- [ ] Review last week in planner"
+             "- [ ] 3 Minutes: collect thoughts on paper"
+             "- [ ] Make/review notes on current reading"
              "- [ ] Go through [[Projects]]"
              "- [ ] Go through [[Reading]]"
-             "- [ ] Make/review notes on current reading"
-             "- [ ] Check phone reminders"
              "- [ ] Contacts with Family, Friends?"
+             "- [ ] Re-schedule agenda"
+             "- [ ] Plan next week"
              "- [ ] Snack"
              )))
         ("s" "Add task to sprint" entry
@@ -969,7 +970,8 @@ Capture templates:
              "- [ ] check work appointments"
              "- [ ] private [[https://app.fastmail.com/mail/Inbox][emails]]"
              "- [ ] private [[https://app.fastmail.com/calendar/week][calendar]]"
-             "- [ ] phone reminders"
+             "- [ ] check private agenda"
+             "- [ ] check daily summary task"
              "- [ ] [[shell:foot zsh&][log in]]"
              ,(concat "- [ ] any [[" sprint-board-link "][open code reviews]]?")
              "- [ ] org: schedule"
@@ -977,31 +979,38 @@ Capture templates:
              "")))
         ("S" "Sprint" entry (file my-org-work-file)
          ,(join-lines
-           '("* Sprint %^{Title}"
+           '("* Sprint Week %<%V>"
              "** Meetings"
-             "*** MEET EG Backend"
-             "SCHEDULED: %(aleks/org-active-timestamp-from-gregorian (aleks/gregorian-relative-to 7) '(10 30))"
+             "*** MEET MP Arch"
+             "SCHEDULED: %(aleks/org-active-timestamp-from-gregorian (aleks/gregorian-relative-to 7) '(14 15))"
              ":PROPERTIES:"
-             ":REFERENCE: %(eval eg-backend-confluence-link)"
+             ":REFERENCE: %(eval mp-arch-confluence-link)"
              ":END:"
-             "*** MEET Refinement 1"
-             "SCHEDULED: %(aleks/org-active-timestamp-from-gregorian (aleks/gregorian-relative-to 8) '(9 30))"
-             "*** MEET Refinement 2"
-             "SCHEDULED: %(aleks/org-active-timestamp-from-gregorian (aleks/gregorian-relative-to 10) '(9 30))"
+             "*** MEET MP Arch"
+             "SCHEDULED: %(aleks/org-active-timestamp-from-gregorian (aleks/gregorian-relative-to 14) '(14 15))"
+             ":PROPERTIES:"
+             ":REFERENCE: %(eval mp-arch-confluence-link)"
+             ":END:"
              "*** MEET EG Frontend"
              "SCHEDULED: %(aleks/org-active-timestamp-from-gregorian (aleks/gregorian-relative-to 14) '(10 00))"
              ":PROPERTIES:"
              ":REFERENCE: %(eval eg-frontend-confluence-link)"
              ":END:"
-             "*** MEET Refinement 3"
-             "SCHEDULED: %(aleks/org-active-timestamp-from-gregorian (aleks/gregorian-relative-to 15) '(9 30))"
+             "*** MEET Refinement #1"
+             "SCHEDULED: %(aleks/org-active-timestamp-from-gregorian (aleks/gregorian-relative-to 8) '(11 00))"
+             "*** MEET Refinement #2"
+             "SCHEDULED: %(aleks/org-active-timestamp-from-gregorian (aleks/gregorian-relative-to 15) '(11 00))"
+             "*** MEET Watch the backlog"
+             "SCHEDULED: %(aleks/org-active-timestamp-from-gregorian (aleks/next-sprint-review-day) '(11 00))"
              "*** MEET Sprint Review"
-             "SCHEDULED: %(aleks/org-active-timestamp-from-gregorian (aleks/next-sprint-review-day) '(14 30))"
+             "SCHEDULED: %(aleks/org-active-timestamp-from-gregorian (aleks/next-sprint-review-day) '(11 30))"
              "*** MEET Retro"
-             "SCHEDULED: %(aleks/org-active-timestamp-from-gregorian (aleks/next-sprint-planning-day) '(9 00))"
-             "*** MEET Next sprint SP1"
+             "SCHEDULED: %(aleks/org-active-timestamp-from-gregorian (aleks/next-sprint-review-day) '(13 30))"
+             "*** MEET Pre-Pattern"
              "SCHEDULED: %(aleks/org-active-timestamp-from-gregorian (aleks/next-sprint-planning-day) '(10 00))"
-             "*** MEET Next sprint SP2"
+             "*** MEET Next Planning 1"
+             "SCHEDULED: %(aleks/org-active-timestamp-from-gregorian (aleks/next-sprint-planning-day) '(11 00))"
+             "*** MEET Next Planning 2"
              "SCHEDULED: %(aleks/org-active-timestamp-from-gregorian (aleks/next-sprint-planning-day) '(13 00))"
              "** Tasks"
              "*** TODO Update Metrics"
@@ -1513,7 +1522,7 @@ Note that we have to wrap =calendar-day-of-week= even though I've already set =c
   (let* ((monday (aleks/monday-this-week (calendar-current-date)))
          (monday-next-week (+ (calendar-absolute-from-gregorian monday) 7))
          (monday-midnight-next-week (calendar-time-from-absolute monday-next-week 0)))
-    (format-time-string "%U"  monday-midnight-next-week t)))
+    (format-time-string "%V" monday-midnight-next-week t)))
 
 (defun aleks/monday-this-week (&optional origin)
   "Returns the date of the week's monday relative to ORIGIN."
@@ -3118,6 +3127,46 @@ Useful to cycle between =CamelCase=, =snake_case=, etc. No keybindings, I just c
 
 #+begin_src emacs-lisp
   (use-package string-inflection)
+#+end_src
+
+** Teams
+
+Post into a Teams channel through a Workflows webhook (channel =⋯= → Workflows → "Post to a channel when a webhook request is received"). Anyone holding the webhook URL can post, so it lives in =pass=.
+
+#+begin_src emacs-lisp
+(defun aleks/teams--payload (text)
+  "Wrap TEXT in the Adaptive Card message a Teams Workflows webhook expects."
+  (encode-coding-string
+   (json-serialize
+    `((type . "message")
+      (attachments
+       . [((contentType . "application/vnd.microsoft.card.adaptive")
+           (content
+            . (($schema . "http://adaptivecards.io/schemas/adaptive-card.json")
+               (type . "AdaptiveCard")
+               (version . "1.4")
+               (body . [((type . "TextBlock") (text . ,text) (wrap . t))]))))])))
+   'utf-8))
+
+(defun aleks/teams-post (text)
+  "Post TEXT to the Teams channel behind the Workflows webhook.
+Interactively, post the active region, or prompt for the text."
+  (interactive
+   (list (if (use-region-p)
+             (buffer-substring-no-properties (region-beginning) (region-end))
+           (read-string "Teams: "))))
+  (let ((url (auth-source-pass-get 'secret "powerplatform.com/msteams-webhook-test")))
+    (unless url
+      (user-error "No Teams webhook URL in pass"))
+    (request url
+      :type "POST"
+      :headers '(("Content-Type" . "application/json; charset=utf-8"))
+      :data (aleks/teams--payload text)
+      :success (lambda (&rest _)
+                 (message "Posted to Teams"))
+      :error (cl-function
+              (lambda (&key error-thrown &allow-other-keys)
+                (message "Teams post failed: %S" error-thrown))))))
 #+end_src
 
 ** Treemacs
